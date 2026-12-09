@@ -125,7 +125,11 @@ ${P.map((p,i)=>`<div class="prow"><b>${i+1}限</b><input type="time" data-p="${i
 <label>夜の通知時刻<input type="time" data-f="evT" value="${S.evT}"></label>
 <div style="margin-top:10px">${L.length?L.map(x=>`<a class="lnk" href="${x.u}" target="_blank" rel="noopener noreferrer"><span>${esc(x.l)}</span><span>追加</span></a>`).join(""):`<p class="empty">教科を登録すると、ここに追加ボタンが並びます。</p>`}</div>
 <p class="note">通知の時間は、Googleカレンダーの設定でカレンダーごとの既定の通知(例:30分前)を決めると、追加した予定にそのまま付きます。</p></div>
-<div class="card"><h2>設定のバックアップ・引っ越し</h2><label>設定コード(別のスマホで貼り付けて使えます)<textarea id="code" readonly>${code}</textarea></label><button class="btn ghost" data-act="copy">コードをコピー</button>
+<div class="card"><h2>プッシュ通知(Workerから直接送信)</h2><p class="sub" style="margin-bottom:6px">持ち物を毎日決まった時刻にスマホへ通知します。iPhoneはホーム画面に追加したアイコンから開いてください。</p>
+<label>通知する時刻<input type="time" data-f="pushT" value="${S.pushT||"07:30"}"></label>
+<button class="btn" data-act="pushOn">通知をオンにする</button>
+<button class="btn ghost" data-act="pushTest">テスト通知を送る</button>
+<p class="note" id="pushMsg"></p></div><div class="card"><h2>設定のバックアップ・引っ越し</h2><label>設定コード(別のスマホで貼り付けて使えます)<textarea id="code" readonly>${code}</textarea></label><button class="btn ghost" data-act="copy">コードをコピー</button>
 <label>コードを読み込む<textarea id="imp" placeholder="ここに貼り付け"></textarea></label><button class="btn ghost" data-act="imp">読み込む</button><button class="btn warn" data-act="reset">全部消して最初からにする</button></div>`}
 function render(){const y=scrollY;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));$("#app").innerHTML={items:vItems,tt:vTT,co:vCo,set:vSet}[tab]();scrollTo(0,y)}
 function openEdit(id,day,per){editing=id||"";const c=id?S.courses.find(x=>x.id===id):{name:"",room:"",day,period:per,items:[]};
@@ -142,7 +146,8 @@ function saveCourse(){const g=i=>$("#"+i).value,name=g("f-name").trim(),err=m=>$
  if(editing)S.courses[S.courses.findIndex(x=>x.id===editing)]=c;else S.courses.push(c);save();closeM();render()}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-act],[data-tab]");if(!t)return;const d=t.dataset;
  if(d.tab){tab=d.tab;render();scrollTo(0,0);return}
- switch(d.act){
+ switch(d.act){ case"pushOn":pushOn();break;
+ case"pushTest":pushTest();break;
  case"day":dd=+d.v;render();break;
  case"wx":S.wx=S.wx===d.v?"":d.v;save();render();break;
  case"vd":vd=+d.v;render();break;
@@ -162,7 +167,23 @@ document.addEventListener("change",e=>{const t=e.target;
  else if(t.dataset.r){S.rules[t.dataset.r]=t.value;save()}
  else if(t.dataset.p!==undefined){S.periods[+t.dataset.p][t.dataset.k]=t.value;save();render()}});
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeM()});
-render();
+const WORKER="https://mochimono-notify.a240767s.workers.dev";
+const VAPID_PUB="BDIWpTUM4JKHCwtK4uj0c-ixNa59WOF3UmWPxHIqYNjaz4Dp0mzAlmwxp0eLWx1q8e7owbxLTIQSYgY-25RRegk";
+function u8(b){const p="=".repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))}
+function pmsg(m){const e=$("#pushMsg");if(e)e.textContent=m}
+async function getSub(){
+ if(!("serviceWorker" in navigator)||!("PushManager" in window))throw new Error("この環境は通知に対応していません。iPhoneはホーム画面に追加したアイコンから開いてください。");
+ const reg=await navigator.serviceWorker.register("sw.js");
+ await navigator.serviceWorker.ready;
+ if(await Notification.requestPermission()!=="granted")throw new Error("通知が許可されていません。");
+ return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)})}
+function todayItems(){const t=new Date(),a=[];t.setDate(t.getDate()+1);return dayItems(t.getDay(),S.wx).map(i=>(i.m?"【必須】":"")+i.n)}
+async function pushOn(){try{pmsg("登録中...");const sub=await getSub();
+ const r=await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",items:dayItems(new Date().getDay(),S.wx).map(i=>(i.m?"【必須】":"")+i.n)})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error||"登録に失敗しました");pmsg("通知を登録しました。");toast("通知を登録しました")}catch(e){pmsg("エラー: "+e.message)}}
+async function pushTest(){try{pmsg("送信中...");const sub=await getSub();
+ const r=await fetch(WORKER+"/test-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON()})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error||"送信に失敗しました");pmsg("送信しました。数秒で届きます。")}catch(e){pmsg("エラー: "+e.message)}}render();
 </script>
 </body>
 </html>
