@@ -74,7 +74,7 @@ const pd=s=>{const a=s.split("-").map(Number);return new Date(a[0],a[1]-1,a[2])}
 const tm=t=>{const a=t.split(":").map(Number);return a[0]*60+a[1]};
 const ft=m=>pad(Math.floor(m/60)%24)+":"+pad(m%60);
 function gen(s,len,br,n){const o=[];let t=tm(s);for(let i=0;i<n;i++){o.push({s:ft(t),e:ft(t+len)});t+=len+br}return o}
-function def(){const t=new Date();return{uni:"",periods:gen("09:00",90,10,5),courses:[],rules:{rain:"折りたたみ傘, タオル",sun:"水筒",cloud:"羽織りもの"},wx:"",start:iso(t),end:iso(new Date(t.getFullYear(),t.getMonth()+3,t.getDate())),eve:true,evT:"21:00",chk:{}}}
+function def(){const t=new Date();return{uni:"",periods:gen("09:00",90,10,5),courses:[],rules:{rain:"折りたたみ傘, タオル",sun:"水筒",cloud:"羽織りもの"},wx:"",start:iso(t),end:iso(new Date(t.getFullYear(),t.getMonth()+3,t.getDate())),eve:true,evT:"21:00",pushT:"07:30",pushTarget:"today",chk:{}}}
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.courses))return Object.assign(def(),j)}catch(e){}return def()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let S=load(),tab="items",dd=0,vd=(()=>{const w=new Date().getDay();return w===0?1:w})(),editing="";
@@ -125,9 +125,9 @@ ${P.map((p,i)=>`<div class="prow"><b>${i+1}限</b><input type="time" data-p="${i
 <label>夜の通知時刻<input type="time" data-f="evT" value="${S.evT}"></label>
 <div style="margin-top:10px">${L.length?L.map(x=>`<a class="lnk" href="${x.u}" target="_blank" rel="noopener noreferrer"><span>${esc(x.l)}</span><span>追加</span></a>`).join(""):`<p class="empty">教科を登録すると、ここに追加ボタンが並びます。</p>`}</div>
 <p class="note">通知の時間は、Googleカレンダーの設定でカレンダーごとの既定の通知(例:30分前)を決めると、追加した予定にそのまま付きます。</p></div>
-<div class="card"><h2>プッシュ通知(Workerから直接送信)</h2><p class="sub" style="margin-bottom:6px">持ち物を毎日決まった時刻にスマホへ通知します。iPhoneはホーム画面に追加したアイコンから開いてください。</p>
-<label>通知する時刻<input type="time" data-f="pushT" value="${S.pushT||"07:30"}"></label>
-<button class="btn" data-act="pushOn">通知をオンにする</button>
+<div class="card"><h2>プッシュ通知(Workerから直接送信)</h2><p class="sub" style="margin-bottom:6px">曜日ごとの持ち物を毎日決まった時刻にスマホへ自動通知します。iPhoneはホーム画面に追加したアイコンから開いてください。</p>
+<div class="grid"><label>通知する時刻<input type="time" data-f="pushT" value="${S.pushT||"07:30"}"></label><label>通知する持ち物<select data-f="pushTarget"><option value="today"${(S.pushTarget||"today")==="today"?" selected":""}>当日の持ち物</option><option value="tomorrow"${S.pushTarget==="tomorrow"?" selected":""}>翌日の持ち物（前日夜用）</option></select></label></div>
+<button class="btn" data-act="pushOn">通知をオン・設定を保存</button>
 <button class="btn ghost" data-act="pushTest">テスト通知を送る</button>
 <p class="note" id="pushMsg"></p></div><div class="card"><h2>設定のバックアップ・引っ越し</h2><label>設定コード(別のスマホで貼り付けて使えます)<textarea id="code" readonly>${code}</textarea></label><button class="btn ghost" data-act="copy">コードをコピー</button>
 <label>コードを読み込む<textarea id="imp" placeholder="ここに貼り付け"></textarea></label><button class="btn ghost" data-act="imp">読み込む</button><button class="btn warn" data-act="reset">全部消して最初からにする</button></div>`}
@@ -143,44 +143,46 @@ function saveCourse(){const g=i=>$("#"+i).value,name=g("f-name").trim(),err=m=>$
  const day=+g("f-day"),period=+g("f-per"),dup=S.courses.find(c=>c.day===day&&c.period===period&&c.id!==editing);if(dup)return err(`${D[day]}曜${period}限にはすでに「${dup.name}」があります。`);
  const items=g("f-items").split("\n").map(s=>s.trim()).filter(Boolean).map(s=>({n:s.replace(/^[!！]\s*/,""),m:/^[!！]/.test(s)})).filter(i=>i.n);
  const c={id:editing||"c"+Date.now(),name,room:g("f-room").trim(),day,period,items};
- if(editing)S.courses[S.courses.findIndex(x=>x.id===editing)]=c;else S.courses.push(c);save();closeM();render()}
+ if(editing)S.courses[S.courses.findIndex(x=>x.id===editing)]=c;else S.courses.push(c);save();syncPush();closeM();render()}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-act],[data-tab]");if(!t)return;const d=t.dataset;
  if(d.tab){tab=d.tab;render();scrollTo(0,0);return}
  switch(d.act){ case"pushOn":pushOn();break;
  case"pushTest":pushTest();break;
  case"day":dd=+d.v;render();break;
- case"wx":S.wx=S.wx===d.v?"":d.v;save();render();break;
+ case"wx":S.wx=S.wx===d.v?"":d.v;save();syncPush();render();break;
  case"vd":vd=+d.v;render();break;
  case"chk":{const dt=new Date();dt.setDate(dt.getDate()+dd);const k=iso(dt),a=S.chk[k]||[],i=a.indexOf(d.k);i<0?a.push(d.k):a.splice(i,1);S.chk[k]=a;save();render();break}
  case"add":openEdit("",+d.day,+d.per);break;
  case"edit":openEdit(d.id);break;
  case"save":saveCourse();break;
- case"del":S.courses=S.courses.filter(c=>c.id!==editing);save();closeM();render();break;
+ case"del":S.courses=S.courses.filter(c=>c.id!==editing);save();syncPush();closeM();render();break;
  case"close":closeM();break;
  case"gen":{const n=Math.min(8,Math.max(1,+$("#g-n").value||5));S.periods=gen($("#g-s").value||"09:00",+$("#g-l").value||90,+$("#g-b").value||0,n);save();render();toast("時限を作り直しました");break}
  case"copy":{const c=$("#code");c.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(c.value).then(()=>toast("コピーしました"),()=>toast("長押しでコピーしてください"));else toast(ok?"コピーしました":"長押しでコピーしてください");break}
- case"imp":try{const j=JSON.parse(decodeURIComponent(escape(atob($("#imp").value.trim()))));if(!Array.isArray(j.courses)||!Array.isArray(j.periods))throw 0;S=Object.assign(def(),j);save();render();toast("読み込みました")}catch(x){toast("コードが正しくありません")}break;
- case"reset":if(confirm("登録した教科や設定をすべて消します。よろしいですか?")){S=def();save();render()}break}});
+ case"imp":try{const j=JSON.parse(decodeURIComponent(escape(atob($("#imp").value.trim()))));if(!Array.isArray(j.courses)||!Array.isArray(j.periods))throw 0;S=Object.assign(def(),j);save();syncPush();render();toast("読み込みました")}catch(x){toast("コードが正しくありません")}break;
+ case"reset":if(confirm("登録した教科や設定をすべて消します。よろしいですか?")){S=def();save();syncPush();render()}break}});
 document.addEventListener("change",e=>{const t=e.target;
- if(t.dataset.f){S[t.dataset.f]=t.value;save();if(t.dataset.f!=="uni")render()}
+ if(t.dataset.f){S[t.dataset.f]=t.value;save();if(t.dataset.f==="pushT"||t.dataset.f==="pushTarget")syncPush();if(t.dataset.f!=="uni")render()}
  else if(t.dataset.c){S[t.dataset.c]=t.checked;save();render()}
- else if(t.dataset.r){S.rules[t.dataset.r]=t.value;save()}
+ else if(t.dataset.r){S.rules[t.dataset.r]=t.value;save();syncPush()}
  else if(t.dataset.p!==undefined){S.periods[+t.dataset.p][t.dataset.k]=t.value;save();render()}});
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeM()});
 const WORKER="https://mochimono-notify.a240767s.workers.dev";
 const VAPID_PUB="BDIWpTUM4JKHCwtK4uj0c-ixNa59WOF3UmWPxHIqYNjaz4Dp0mzAlmwxp0eLWx1q8e7owbxLTIQSYgY-25RRegk";
 function u8(b){const p="=".repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))}
 function pmsg(m){const e=$("#pushMsg");if(e)e.textContent=m}
+function buildWeeklyItems(){const w={};for(let i=0;i<7;i++){w[String(i)]=dayItems(i,S.wx).map(x=>(x.m?"【必須】":"")+x.n)}return w}
 async function getSub(){
  if(!("serviceWorker" in navigator)||!("PushManager" in window))throw new Error("この環境は通知に対応していません。iPhoneはホーム画面に追加したアイコンから開いてください。");
  const reg=await navigator.serviceWorker.register("sw.js");
  await navigator.serviceWorker.ready;
  if(await Notification.requestPermission()!=="granted")throw new Error("通知が許可されていません。");
  return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)})}
-function todayItems(){const t=new Date(),a=[];t.setDate(t.getDate()+1);return dayItems(t.getDay(),S.wx).map(i=>(i.m?"【必須】":"")+i.n)}
+async function syncPush(){try{if(!("serviceWorker" in navigator))return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;const sub=await reg.pushManager.getSubscription();if(!sub)return;
+ await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",targetDay:S.pushTarget||"today",items:buildWeeklyItems()})})}catch(e){}}
 async function pushOn(){try{pmsg("登録中...");const sub=await getSub();
- const r=await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",items:dayItems(new Date().getDay(),S.wx).map(i=>(i.m?"【必須】":"")+i.n)})});
- const j=await r.json();if(!r.ok)throw new Error(j.error||"登録に失敗しました");pmsg("通知を登録しました。");toast("通知を登録しました")}catch(e){pmsg("エラー: "+e.message)}}
+ const r=await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",targetDay:S.pushTarget||"today",items:buildWeeklyItems()})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error||"登録に失敗しました");pmsg("曜日別の持ち物と通知設定を登録しました。");toast("通知を登録しました")}catch(e){pmsg("エラー: "+e.message)}}
 async function pushTest(){try{pmsg("送信中...");const sub=await getSub();
  const r=await fetch(WORKER+"/test-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON()})});
  const j=await r.json();if(!r.ok)throw new Error(j.error||"送信に失敗しました");pmsg("送信しました。数秒で届きます。")}catch(e){pmsg("エラー: "+e.message)}}render();
