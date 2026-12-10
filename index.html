@@ -119,12 +119,7 @@ function vSet(){const P=S.periods,L=calLinks();
 ${P.map((p,i)=>`<div class="prow"><b>${i+1}限</b><input type="time" data-p="${i}" data-k="s" value="${p.s}"><span>〜</span><input type="time" data-p="${i}" data-k="e" value="${p.e}"></div>`).join("")}
 <p class="note">昼休みなどで時刻が不規則な大学は、上の時刻を直接直してください。</p></div>
 <div class="card"><h2>天気で増える持ち物</h2>${Object.keys(WX).map(x=>`<label>${WX[x]}の日<input data-r="${x}" value="${esc(S.rules[x]||"")}" placeholder="カンマ区切り"></label>`).join("")}</div>
-<div class="card"><h2>スマホのカレンダーに通知を入れる</h2><p class="sub" style="margin-bottom:6px">Googleカレンダーに毎週の予定として追加します。授業前の通知と、前日夜の持ち物通知になります。</p>
-<div class="grid"><label>学期の開始日<input type="date" data-f="start" value="${S.start}"></label><label>学期の終了日<input type="date" data-f="end" value="${S.end}"></label></div>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-c="eve" style="width:auto;margin:0" ${S.eve?"checked":""}>前日の夜に持ち物を通知する</label>
-<label>夜の通知時刻<input type="time" data-f="evT" value="${S.evT}"></label>
-<div style="margin-top:10px">${L.length?L.map(x=>`<a class="lnk" href="${x.u}" target="_blank" rel="noopener noreferrer"><span>${esc(x.l)}</span><span>追加</span></a>`).join(""):`<p class="empty">教科を登録すると、ここに追加ボタンが並びます。</p>`}</div>
-<p class="note">通知の時間は、Googleカレンダーの設定でカレンダーごとの既定の通知(例:30分前)を決めると、追加した予定にそのまま付きます。</p></div>
+
 <div class="card"><h2>プッシュ通知(Workerから直接送信)</h2><p class="sub" style="margin-bottom:6px">曜日ごとの持ち物を毎日決まった時刻にスマホへ自動通知します。iPhoneはホーム画面に追加したアイコンから開いてください。</p>
 <div class="grid"><label>通知する時刻<input type="time" data-f="pushT" value="${S.pushT||"07:30"}"></label><label>通知する持ち物<select data-f="pushTarget"><option value="today"${(S.pushTarget||"today")==="today"?" selected":""}>当日の持ち物</option><option value="tomorrow"${S.pushTarget==="tomorrow"?" selected":""}>翌日の持ち物（前日夜用）</option></select></label></div>
 <button class="btn" data-act="pushOn">通知をオン・設定を保存</button>
