@@ -84,10 +84,10 @@ function dayItems(w,wx){const m=new Map();
  if(wx&&S.rules[wx])S.rules[wx].split(/[,、\n]/).map(x=>x.trim()).filter(Boolean).forEach(n=>{if(!m.has(n))m.set(n,{n,m:false,src:[WX[wx]]})});
  return[...m.values()].sort((a,b)=>b.m-a.m)}
 function vItems(){
- const dt=new Date();dt.setDate(dt.getDate()+dd);const k=iso(dt),list=dayItems(dt.getDay(),S.wx),ck=S.chk[k]||[];
+ const dt=new Date();dt.setDate(dt.getDate()+dd);const k=iso(dt),wxk=curWx(k),list=dayItems(dt.getDay(),wxk),ck=S.chk[k]||[];
  const n=list.filter(i=>ck.includes(i.n)).length,cls=S.courses.filter(c=>c.day===dt.getDay()).sort((a,b)=>a.period-b.period);
  let h=`<h1>持ち物チェッカー</h1><p class="sub">${esc(S.uni||"大学名は設定で登録できます")}</p>
-<div class="chips">${["今日","明日"].map((t,i)=>`<button class="chip${dd===i?" on":""}" data-act="day" data-v="${i}">${t}</button>`).join("")}<span style="flex:1"></span>${Object.keys(WX).map(x=>`<button class="chip${S.wx===x?" on":""}" data-act="wx" data-v="${x}">${WX[x]}</button>`).join("")}</div>`;
+<div class="chips">${["今日","明日"].map((t,i)=>`<button class="chip${dd===i?" on":""}" data-act="day" data-v="${i}">${t}</button>`).join("")}<span style="flex:1"></span>${Object.keys(WX).map(x=>`<button class="chip${wxk===x?" on":""}" data-act="wx" data-v="${x}">${WX[x]}</button>`).join("")}</div>`;
  if(!S.courses.length)return h+`<div class="card"><h2>まず教科を登録しましょう</h2><p class="sub">教科・教室・曜日・時限・持ち物を入れると、ここに毎日の持ち物が出ます。</p><button class="btn" data-act="add" data-day="1" data-per="1">教科を追加する</button><button class="btn ghost" data-tab="set">大学の時限を設定する</button></div>`;
  h+=`<div class="card"><h2>${D[dt.getDay()]}曜日 ${list.length?n+" / "+list.length+" 準備完了":""}</h2><div class="sm">${cls.length?cls.map(c=>c.period+"限 "+esc(c.name)).join(" / "):"授業はありません"}</div><div class="bar"><i style="width:${list.length?Math.round(n/list.length*100):0}%"></i></div></div>`;
  h+=`<div class="card">`+(list.length?list.map(i=>`<button class="row${ck.includes(i.n)?" done":""}" data-act="chk" data-k="${esc(i.n)}"><span class="box">${ck.includes(i.n)?"✓":""}</span><span class="grow"><span class="nm">${esc(i.n)}</span>${i.m?'<span class="tag">必須</span>':""}<div class="sm">${esc(i.src.join("・"))}</div></span></button>`).join(""):`<p class="empty">この日の持ち物はありません。</p>`)+`</div>`;
@@ -144,7 +144,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-act],[data
  switch(d.act){ case"pushOn":pushOn();break;
  case"pushTest":pushTest();break;
  case"day":dd=+d.v;render();break;
- case"wx":S.wx=S.wx===d.v?"":d.v;save();syncPush();render();break;
+  case"wx":{const dt=new Date();dt.setDate(dt.getDate()+dd);const k=iso(dt);S.wxm=S.wxm||{};if(S.wxm[k]===d.v)delete S.wxm[k];else S.wxm[k]=d.v;save();render();break}
  case"vd":vd=+d.v;render();break;
  case"chk":{const dt=new Date();dt.setDate(dt.getDate()+dd);const k=iso(dt),a=S.chk[k]||[],i=a.indexOf(d.k);i<0?a.push(d.k):a.splice(i,1);S.chk[k]=a;save();render();break}
  case"add":openEdit("",+d.day,+d.per);break;
