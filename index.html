@@ -121,7 +121,10 @@ ${P.map((p,i)=>`<div class="prow"><b>${i+1}限</b><input type="time" data-p="${i
 <div class="card"><h2>天気で増える持ち物</h2>${Object.keys(WX).map(x=>`<label>${WX[x]}の日<input data-r="${x}" value="${esc(S.rules[x]||"")}" placeholder="カンマ区切り"></label>`).join("")}</div>
 
 <div class="card"><h2>プッシュ通知(Workerから直接送信)</h2><p class="sub" style="margin-bottom:6px">曜日ごとの持ち物を毎日決まった時刻にスマホへ自動通知します。iPhoneはホーム画面に追加したアイコンから開いてください。</p>
-<div class="grid"><label>通知する時刻<input type="time" data-f="pushT" value="${S.pushT||"07:30"}"></label><label>通知する持ち物<select data-f="pushTarget"><option value="today"${(S.pushTarget||"today")==="today"?" selected":""}>当日の持ち物</option><option value="tomorrow"${S.pushTarget==="tomorrow"?" selected":""}>翌日の持ち物（前日夜用）</option></select></label></div>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-c="pushMon" style="width:auto;margin:0" ${S.pushMon!==false?"checked":""}>当日の朝に「今日の持ち物」を通知</label>
+<label>朝の通知時刻<input type="time" data-f="pushM" value="${S.pushM||"07:30"}"></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-c="pushEon" style="width:auto;margin:0" ${S.pushEon!==false?"checked":""}>前日の夜に「明日の持ち物」を通知</label>
+<label>夜の通知時刻<input type="time" data-f="pushE" value="${S.pushE||"21:00"}"></label>
 <button class="btn" data-act="pushOn">通知をオン・設定を保存</button>
 <button class="btn ghost" data-act="pushTest">テスト通知を送る</button>
 <p class="note" id="pushMsg"></p></div><div class="card"><h2>設定のバックアップ・引っ越し</h2><label>設定コード(別のスマホで貼り付けて使えます)<textarea id="code" readonly>${code}</textarea></label><button class="btn ghost" data-act="copy">コードをコピー</button>
