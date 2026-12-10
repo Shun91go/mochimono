@@ -169,21 +169,47 @@ const WORKER="https://mochimono-notify.a240767s.workers.dev";
 const VAPID_PUB="BDIWpTUM4JKHCwtK4uj0c-ixNa59WOF3UmWPxHIqYNjaz4Dp0mzAlmwxp0eLWx1q8e7owbxLTIQSYgY-25RRegk";
 function u8(b){const p="=".repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))}
 function pmsg(m){const e=$("#pushMsg");if(e)e.textContent=m}
-function buildWeeklyItems(){const w={};for(let i=0;i<7;i++){w[String(i)]=dayItems(i,S.wx).map(x=>(x.m?"【必須】":"")+x.n)}return w}
 async function getSub(){
  if(!("serviceWorker" in navigator)||!("PushManager" in window))throw new Error("この環境は通知に対応していません。iPhoneはホーム画面に追加したアイコンから開いてください。");
  const reg=await navigator.serviceWorker.register("sw.js");
  await navigator.serviceWorker.ready;
  if(await Notification.requestPermission()!=="granted")throw new Error("通知が許可されていません。");
  return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)})}
-async function syncPush(){try{if(!("serviceWorker" in navigator))return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;const sub=await reg.pushManager.getSubscription();if(!sub)return;
- await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",targetDay:S.pushTarget||"today",items:buildWeeklyItems()})})}catch(e){}}
+// ---- 天気の自動取得 ----
+let AW={};
+function curWx(k){return(S.wxm&&S.wxm[k])||AW[k]||""}
+function wmap(c,p){if(p>=50||c>=51)return"rain";if(c<=1)return"sun";return"cloud"}
+async function loadWx(){try{
+ const pos=await new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res(p.coords),()=>res(null),{timeout:5000,maximumAge:36e5})});
+ const lat=pos?pos.latitude:36.08,lon=pos?pos.longitude:140.11;
+ if(pos){S.loc={lat,lon};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+ const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&daily=weather_code,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=3");
+ const j=await r.json();
+ j.daily.time.forEach((t,i)=>{AW[t]=wmap(j.daily.weather_code[i],j.daily.precipitation_probability_max[i]||0)});
+ render()}catch(e){}}
+// ---- 通知の設定をWorkerへ送る ----
+function buildPlan(){
+ const days={};
+ for(let w=0;w<7;w++){const m=new Map();S.courses.filter(c=>c.day===w).forEach(c=>c.items.forEach(i=>{const e=m.get(i.n)||{n:i.n,m:false};e.m=e.m||i.m;m.set(i.n,e)}));days[w]=[...m.values()]}
+ const loc=S.loc||{lat:36.08,lon:140.11};
+ return{days,rules:S.rules,lat:loc.lat,lon:loc.lon}}
+async function syncPlan(sub){
+ if(!sub){const reg=await navigator.serviceWorker.getRegistration();sub=reg&&await reg.pushManager.getSubscription();if(!sub)return false}
+ const r=await fetch(WORKER+"/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),morningTime:S.pushMon!==false?(S.pushM||"07:30"):"",eveningTime:S.pushEon!==false?(S.pushE||"21:00"):"",plan:buildPlan()})});
+ if(!r.ok)throw new Error("設定の送信に失敗しました");return true}
+function schedSync(){if(!("serviceWorker" in navigator)||typeof Notification==="undefined"||Notification.permission!=="granted")return;clearTimeout(schedSync.t);schedSync.t=setTimeout(()=>{syncPlan().catch(()=>{})},1500)}
+function syncPush(){schedSync()}
+const _sv=save;save=function(){_sv();schedSync()};
 async function pushOn(){try{pmsg("登録中...");const sub=await getSub();
- const r=await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:S.pushT||"07:30",targetDay:S.pushTarget||"today",items:buildWeeklyItems()})});
- const j=await r.json();if(!r.ok)throw new Error(j.error||"登録に失敗しました");pmsg("曜日別の持ち物と通知設定を登録しました。");toast("通知を登録しました")}catch(e){pmsg("エラー: "+e.message)}}
+ const r=await fetch(WORKER+"/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),notifyTime:"07:30",items:[]})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error||"登録に失敗しました");
+ await syncPlan(sub);pmsg("通知を登録しました。朝・夜の設定は変更すると自動で反映されます。");toast("通知を登録しました")}catch(e){pmsg("エラー: "+e.message)}}
 async function pushTest(){try{pmsg("送信中...");const sub=await getSub();
  const r=await fetch(WORKER+"/test-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON()})});
- const j=await r.json();if(!r.ok)throw new Error(j.error||"送信に失敗しました");pmsg("送信しました。数秒で届きます。")}catch(e){pmsg("エラー: "+e.message)}}render();
+ const j=await r.json();if(!r.ok)throw new Error(j.error||"送信に失敗しました");pmsg("送信しました。数秒で届きます。")}catch(e){pmsg("エラー: "+e.message)}}
+render();
+loadWx();
+schedSync();
 </script>
 </body>
 </html>
