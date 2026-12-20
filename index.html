@@ -68,7 +68,7 @@ a.lnk span:last-child{color:var(--acc);flex:none;font-weight:700}
 <button data-tab="items">持ち物</button><button data-tab="tt">時間割</button><button data-tab="co">教科</button><button data-tab="set">設定</button>
 </nav>
 <script>
-const D=["日","月","火","水","木","金","土"],KEY="mochimono-v2",WX={sun:"晴れ",cloud:"曇り",rain:"雨"};
+const D=["日","月","火","水","木","金","土"],KEY="mochimono-v2",WX={sun:"晴れ",cloud:"曇り",rain:"雨",snow:"雪"}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -91,6 +91,7 @@ function dayItems(w,wx){const m=new Map();
  let bg,body="";
  if(x==="sun"){bg=["#5bc0f0","#bfe6fa"];let r="";for(let i=0;i<12;i++)r+=`<line x1="150" y1="10" x2="150" y2="24" transform="rotate(${i*30} 150 62)" stroke="#f5a623" stroke-width="6" stroke-linecap="round"/>`;body=r+`<circle cx="150" cy="62" r="30" fill="#f7941d"/>`+cl(60,105,1,"#fff")+cl(245,110,.8,"#fff")}
  else if(x==="cloud"){bg=["#8fb3cf","#d5e3ee"];body=`<circle cx="235" cy="35" r="18" fill="#f7c35a" opacity=".85"/>`+cl(90,70,1.4,"#fff")+cl(215,88,1.1,"#f0f4f8")+cl(150,108,1,"#fff")}
+  else if(x==="snow"){bg=["#9db3c9","#e9f1f8"];let f="";for(let i=0;i<28;i++)f+=`<circle cx="${(i*47)%300}" cy="${(i*31)%128}" r="${2+i%3}" fill="#fff" opacity=".9"/>`;body=cl(100,42,1.5,"#f4f8fc")+cl(215,52,1.2,"#e3ecf4")+f+`<ellipse cx="150" cy="140" rx="190" ry="26" fill="#fff"/>`}
  else{bg=["#56677f","#8d9db3"];let d="";for(let i=0;i<14;i++){const px=40+i*18,py=80+(i%3)*12;d+=`<line x1="${px}" y1="${py}" x2="${px-6}" y2="${py+16}" stroke="#bfe0ff" stroke-width="3" stroke-linecap="round"/>`}body=cl(110,48,1.5,"#dfe6ee")+cl(200,56,1.2,"#c9d3de")+d}
  return`<svg viewBox="0 0 300 130" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect width="300" height="130" fill="url(#wg)"/>${body}</svg>`}
 function wxBanner(x){return x?`<div class="wxart">${wxArt(x)}<span>${WX[x]}</span></div>`:""}
@@ -190,7 +191,7 @@ async function getSub(){
 // ---- 天気の自動取得 ----
 let AW={};
 function curWx(k){return(S.wxm&&S.wxm[k])||AW[k]||""}
-function wmap(c,p){if(p>=50||c>=51)return"rain";if(c<=1)return"sun";return"cloud"}
+function wmap(c,p){if([71,73,75,77,85,86].includes(c))return"snow";if(p>=50||c>=51)return"rain";if(c<=1)return"sun";return"cloud"}
 async function loadWx(){try{
  const pos=await new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res(p.coords),()=>res(null),{timeout:5000,maximumAge:36e5})});
  const lat=pos?pos.latitude:36.08,lon=pos?pos.longitude:140.11;
